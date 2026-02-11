@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+
+    <!-- Title shown in browser tab -->
+    <title>Day 3 - Webcam AR Simulation</title>
+
+    <style>
+        /* Remove default spacing so canvas fills screen */
+        body{
+            margin:0;
+            overflow:hidden;
+        }
+
+        /* Hide raw webcam element
+           We only use it as a texture background */
+        video{
+            display:none;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <!--
+    Hidden webcam video element
+    Webcam stream will be attached here
+    Three.js will convert it into a texture
+    -->
+    <video id="video" autoplay playsinline></video>
+
+    <!-- Three.js Library (3D engine) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+
+        // ===================================
+        // GET WEBCAM STREAM
+        // ===================================
+
+        // Grab reference to video element
+        const video = document.getElementById("video");
+
+        /*
+        Ask browser for webcam access
+        { video:true } means we only need camera
+        */
+        navigator.mediaDevices.getUserMedia({ video:true })
+
+        // If user allows camera access
+        .then(stream=>{
+
+            // Attach webcam stream to video element
+            video.srcObject = stream;
+
+            // Start Three.js after webcam is ready
+            init();
+        });
+
+        // ===================================
+        // THREE.JS GLOBAL VARIABLES
+        // ===================================
+
+        let scene;     // holds all 3D objects
+        let camera;    // viewpoint
+        let renderer;  // draws graphics to screen
+
+        // ===================================
+        // INITIALIZE 3D WORLD
+        // ===================================
+
+        function init(){
+
+            // Create empty 3D scene
+            scene = new THREE.Scene();
+
+            /*
+            Create perspective camera
+
+            Parameters:
+            75 = field of view
+            aspect ratio = screen width/height
+            0.1 = near clipping plane
+            1000 = far clipping plane
+            */
+            camera = new THREE.PerspectiveCamera(
+                75,
+                window.innerWidth/window.innerHeight,
+                0.1,
+                1000
+            );
+
+            // Move camera backwards
+            // So we can see objects in front
+            camera.position.z = 5;
+
+            /*
+            Renderer draws scene using WebGL
+            alpha:true allows transparency
+            */
+            renderer = new THREE.WebGLRenderer({ alpha:true });
+
+            // Match renderer size to window
+            renderer.setSize(window.innerWidth,window.innerHeight);
+
+            // Add renderer canvas to webpage
+            document.body.appendChild(renderer.domElement);
+
+            /*
+            Convert webcam video into texture
+            This is the fake "AR camera background"
+            */
+            const texture = new THREE.VideoTexture(video);
+
+            // Set webcam feed as scene background
+            scene.background = texture;
+
+            // ===================================
+            // CREATE 3D CUBE
+            // ===================================
+
+            // Define cube shape
+            const geometry = new THREE.BoxGeometry(1,1,1);
+
+            // Define cube color/material
+            const material = new THREE.MeshBasicMaterial({ color:0xff0000 });
+
+            // Combine geometry + material into mesh
+            const cube = new THREE.Mesh(geometry,material);
+
+            /*
+            Move cube forward into camera view
+            Negative Z moves into scene
+            */
+            cube.position.z = -5;
+
+            // Add cube to scene
+            scene.add(cube);
+
+            // Start animation loop
+            animate();
+        }
+
+        // ===================================
+        // RENDER LOOP (GAME LOOP)
+        // ===================================
+
+        function animate(){
+
+            // Run this function again next frame (~60fps)
+            requestAnimationFrame(animate);
+
+            // Draw scene from camera perspective
+            renderer.render(scene,camera);
+        }
+
+    </script>
+
+</body>
+</html>

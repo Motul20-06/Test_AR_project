@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Day 4 - Real Model AR</title>
+
+<style>
+
+/* Remove scrollbars + full screen canvas */
+body{
+    margin:0;
+    overflow:hidden;
+}
+
+/* Hide webcam element (we use it only as texture) */
+video{
+    display:none;
+}
+
+/* UI button styling */
+button{
+    position:fixed;
+    top:20px;
+    left:20px;
+    z-index:10;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- Hidden webcam feed (used as AR background) -->
+<video id="video" autoplay playsinline></video>
+
+<!-- Button to toggle rotation -->
+<button onclick="changeRotation()">Click to change</button>
+
+<!-- Three.js Core Library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<!-- GLTF Loader (used to load .glb 3D models) -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128/examples/js/loaders/GLTFLoader.js"></script>
+
+<script>
+
+// =====================================================
+// RAYCASTING VARIABLES (Used for click detection on 3D)
+// =====================================================
+let raycaster = new THREE.Raycaster();
+let mouse = new THREE.Vector2();
+
+// =====================================================
+// GLOBAL VARIABLES
+// =====================================================
+let scene;     // 3D world
+let camera;    // viewer
+let renderer;  // draws graphics
+let model;     // loaded 3D model reference
+let rotate = true; // controls auto rotation
+
+// HTML video element (webcam feed)
+const video = document.getElementById("video");
+
+// =====================================================
+// GET USER WEBCAM ACCESS
+// =====================================================
+navigator.mediaDevices.getUserMedia({ video:true })
+
+.then(stream=>{
+
+    // Attach webcam stream to video element
+    video.srcObject = stream;
+    video.play();
+
+    // Start Three.js after camera is ready
+    init();
+})
+
+.catch(err=>{
+    alert("Camera failed");
+    console.error(err);
+});
+
+// =====================================================
+// BUTTON FUNCTION
+// Toggles model rotation
+// =====================================================
+function changeRotation(){
+    rotate = !rotate;
+}
+
+// =====================================================
+// INITIALIZE THREE.JS SCENE
+// =====================================================
+function init(){
+
+    // Create scene (3D world)
+    scene = new THREE.Scene();
+
+    // Perspective Camera
+    camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth/window.innerHeight,
+        0.1,
+        1000
+    );
+
+    // Camera at origin (AR style)
+    camera.position.z = 0;
+
+    // WebGL Renderer
+    renderer = new THREE.WebGLRenderer({ alpha:true });
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // =====================================================
+    // SET WEBCAM VIDEO AS AR BACKGROUND
+    // =====================================================
+    const texture = new THREE.VideoTexture(video);
+    scene.background = texture;
+
+    // =====================================================
+    // LIGHTING (CRITICAL FOR MODELS)
+    // =====================================================
+    const light = new THREE.DirectionalLight(0xffffff,1);
+    light.position.set(1,1,1);
+    scene.add(light);
+
+    const ambient = new THREE.AmbientLight(0xffffff,0.5);
+    scene.add(ambient);
+
+    // =====================================================
+    // LOAD 3D MODEL (.glb)
+    // =====================================================
+    const loader = new THREE.GLTFLoader();
+
+    loader.load("Astronaut.glb", function(gltf){
+
+        // Extract model from file
+        model = gltf.scene;
+
+        // Resize model
+        model.scale.set(0.5,0.5,0.5);
+
+        // Move model in front of camera
+        model.position.z = -2;
+
+        // Add model to scene
+        scene.add(model);
+
+    });
+
+    // Start animation loop
+    animate();
+}
+
+// =====================================================
+// ANIMATION LOOP (Runs every frame)
+// =====================================================
+function animate(){
+
+    requestAnimationFrame(animate);
+
+    // Rotate model if enabled
+    if(model && rotate){
+        model.rotation.y += 0.01;
+    }
+
+    renderer.render(scene,camera);
+}
+
+// =====================================================
+// HANDLE WINDOW RESIZE
+// =====================================================
+window.addEventListener('resize', ()=>{
+
+    if(!camera || !renderer) return;
+
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+
+});
+
+// =====================================================
+// CLICK DETECTION ON MODEL USING RAYCASTING
+// =====================================================
+window.addEventListener('click', (event)=>{
+
+    if(!model) return;
+
+    // Convert mouse position to normalized device coords
+    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+    // Shoot invisible ray from camera
+    raycaster.setFromCamera(mouse, camera);
+
+    // Check if ray hits model
+    const intersects = raycaster.intersectObject(model,true);
+
+    // If model clicked → toggle rotation
+    if(intersects.length > 0){
+        rotate = !rotate;
+    }
+
+});
+
+</script>
+</body>
+</html>
